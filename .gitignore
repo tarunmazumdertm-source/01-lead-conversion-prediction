@@ -1,0 +1,22 @@
+# Conda / environments
+.venv/
+env/
+ENV/
+
+# Local data
+data/raw/
+data/processed/
+
+# Model files
+models/
+
+# Secrets
+.env
+*.key
+
+# OS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
