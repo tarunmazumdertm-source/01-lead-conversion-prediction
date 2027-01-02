@@ -1,22 +1,9 @@
-# Conda / environments
+.streamlit/secrets.toml
+.env
 .venv/
-env/
-ENV/
-
-# Local data
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
 data/raw/
 data/processed/
-
-# Model files
-models/
-
-# Secrets
-.env
-*.key
-
-# OS
-.DS_Store
-
-# Python
-__pycache__/
-*.pyc
+uploads/

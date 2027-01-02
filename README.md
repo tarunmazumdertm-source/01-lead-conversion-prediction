@@ -1,78 +1,44 @@
-# Lead Conversion Prediction with Deep Learning
+# B2B Lead Finder — Lead Generation & Qualification
 
-**B2B CRM • Deep learning • AI business transformation**
+A university-level market-entry and sales intelligence project. Find companies that match an ideal customer profile instead of treating every company in a broad industry as a potential lead.
 
-A standalone portfolio demonstration inspired by my CRM lead-generation initiative at Living Colors Studio. The commercial initiative and this newly implemented demo are distinct. All included inputs and labels are generated synthetically; no confidential CRM data, customer identities or real business metrics are used.
+## Business scenario
+An electronics exporter wants to sell car-audio products to German distributors, specialist retailers and installation partners. A list of 10,000 automotive companies may contain only a small number of businesses that actually sell relevant products.
 
-## Business problem
+## How to use
+1. Define your target customer. Enter offering, product keywords, industries, customer types, country/cities, commercial signals and exclusions. Upload a company brief (PDF, DOCX or text) to optionally extract requirements with AI. Review and save.
+2. Find companies through live source-linked research, your authorized CSV/XLSX list or the 100–10,000 company fictional demo. Optionally request AI review of shortlisted records.
+3. Filter and rank companies, verify websites, inspect the KPI score breakdown and export the shortlist.
 
-A B2B services company receives inquiries through different marketing channels. Sales staff have limited time to evaluate every lead. This proof of concept ranks leads using engagement and service-fit signals, so a human salesperson can prioritize follow-up.
-
-## Approach
-
-- Generate 7,000 fictional pre-decision lead records and simulated 30-day conversion outcomes.
-- Standardize nine numerical and binary CRM signals using training data only.
-- Train a multilayer perceptron (32 and 16 ReLU hidden units, sigmoid binary output, Adam).
-- Select the priority threshold on validation data, evaluate on unseen synthetic test data.
-- Export the fitted weights and preprocessing parameters for identical portable browser and Python inference.
-- Score individual leads, inspect illustrative sensitivities, prioritize a fictional lead queue and inspect model evaluation.
-
-```mermaid
-flowchart LR
- A[CRM lead snapshot] --> B[Validation and standardization]
- B --> C[MLP: 32 and 16 hidden units]
- C --> D[Conversion score]
- D --> E[Priority / nurture / human review]
- E --> F[Follow-up and feedback]
-```
-
-## Model evaluation
-
-| Metric | Held-out synthetic test |
+| Qualification KPI | Default weight |
 |---|---:|
-| Test records | 1,050 |
-| ROC AUC | 0.825 |
-| PR AUC | 0.604 |
-| Accuracy | 79.8% |
-| Precision | 51.5% |
-| Recall | 63.2% |
-| F1 | 0.567 |
+| Product and service fit | 40% |
+| Industry fit | 20% |
+| Customer type | 15% |
+| Target geography | 15% |
+| Commercial signals | 10% |
 
-These are synthetic test results, not commercial results or validated production performance. Precision and recall reflect a validation-selected threshold of 27.5%. The relatively low precision means human review is important.
+Scores measure **fit**, not purchase probability. Missing evidence is unconfirmed and receives no points. Product and geography gates prevent misleading high scores. All bundled records are fictional.
 
 ## Run locally
-
-**Browser app:** open `index.html` in your browser. The trained network runs entirely on-device; no server or API key is needed.
-
-**Python / Streamlit web app:**
-
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
+Open Lead_Generation_Workbook.ipynb in Jupyter Notebook to explore the fictional company list and qualification results.
 
-**Reproduce the model and run automated tests:**
-
-```bash
-python train_model.py
-python -m unittest -v
+## Deploy using Streamlit Community Cloud
+1. Upload all project files from this package to the GitHub repository's root on the main branch.
+2. Select your repository, branch main and entry point app.py at https://share.streamlit.io.
+3. Demo and local screening do not need API credentials. For live web research, configure a private OpenAI key. For document extraction and shortlist review, either OpenAI or Gemini can be configured in private Streamlit secrets, or the key can be entered in the sidebar. Model names are configurable.
+```toml
+OPENAI_API_KEY = "your-key"
+GEMINI_API_KEY = "your-key"
 ```
+Never commit real keys. API requests may incur usage costs. Use only company data you have permission to share. Google Search/Maps buttons open manual searches; the app does not scrape or export Google Maps data. Live web research uses a source-linked web search; check each official page before outreach. No automatic outreach.
 
-To regenerate the standalone HTML after retraining: `python export_web.py`.
-
-## Files
-
-| File | Purpose |
-|---|---|
-| `train_model.py` | Synthetic data generation, train/validation/test evaluation and export |
-| `model.json` | Fitted neural network weights, scaler, feature schema and metrics |
-| `predict.py` | Dependency-free Python inference |
-| `test_model.py` | Inference, range and prioritization checks |
-| `app.py` | Streamlit application |
-| `index.html` | Self-contained browser app |
-| `index.template`, `export_web.py` | Browser app template and reproducible export |
-| `requirements.txt` | Local runtime dependencies |
-
-## Business impact
-
-Potential KPIs: conversion rate, qualified-lead response time, sales hours per conversion, and cost per acquisition. No commercial ROI is claimed. Test the model prospectively with authorized, time-separated historical data, check calibration, monitor drift and establish human review before making real sales decisions.
+## Test
+```bash
+python -m unittest -v test_lead_engine.py
+```
+The scoring and error-handling tests run without any keys. Live API calls require provider credentials; the live account and Streamlit host are not tested in this environment.
