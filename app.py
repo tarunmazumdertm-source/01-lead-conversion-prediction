@@ -4,19 +4,33 @@ from dataclasses import asdict
 from urllib.parse import urlencode
 import pandas as pd
 import streamlit as st
-from lead_engine import Profile,LABELS,WEIGHTS,POINTS,COLS,validate,mapping_for,normalize_df,rank,demo,export_csv,sanitize_ai
+from lead_engine import Profile,LABELS,WEIGHTS,POINTS,COLS,validate,mapping_for,normalize_df,rank,demo,example_profile,export_csv,sanitize_ai
 from ai_client import AIError,extract_profile,assess_batch,discover
 
 st.set_page_config(page_title="B2B Lead Finder",page_icon="🔎",layout="wide")
 st.markdown("""<style>
-.block-container{max-width:1450px;padding-top:1.75rem}
-.hero{background:linear-gradient(115deg,#11263d,#174e60);border-radius:16px;padding:24px 28px;margin-bottom:20px;color:#fff}
-.hero h1{color:#fff;margin:0;padding:0;line-height:1.2}
-.hero p{color:#d8eaf2;margin:.6rem 0 0}
-[data-testid="stMetric"]{border:1px solid #dfe7ef;border-radius:12px;padding:12px 14px}
-[data-testid="stForm"]{border:1px solid #dfe7ef;border-radius:14px;padding:18px}
-.stButton button[kind="primary"],.stFormSubmitButton button[kind="primary"]{background:#087f72;border-color:#087f72;color:#fff}
-</style><div class="hero"><h1>B2B Lead Finder</h1><p>Find companies in your target market and qualify them with an evidence-based customer-fit score.</p></div>""",unsafe_allow_html=True)
+:root{--ink:#172F46;--teal:#007C78;--line:#D9E5EB;--paper:#F3F7FA}
+[data-testid="stAppViewContainer"]{background:var(--paper)}
+[data-testid="stHeader"]{background:var(--paper)}
+[data-testid="stSidebar"]{background:#E7EFF4;border-right:1px solid #D4E1E9}
+[data-testid="stSidebar"] h1,[data-testid="stSidebar"] h2{color:#172F46}
+.block-container{max-width:1450px;padding-top:2rem;padding-bottom:3rem}
+.hero{background:linear-gradient(112deg,#142D46 0%,#1B4357 65%,#086A72 100%);border-radius:16px;padding:26px 30px;margin-bottom:22px;color:#fff;box-shadow:0 6px 20px #16344815}
+.hero h1{color:#fff;margin:0;padding:0;line-height:1.2;font-size:2.35rem;letter-spacing:-.04em}
+.hero p{color:#D8E9EF;margin:.7rem 0 0;font-size:1.03rem}
+[data-testid="stTabs"] [role="tablist"]{gap:16px;border-bottom:1px solid var(--line)}
+[data-testid="stTabs"] button[role="tab"]{font-weight:600;color:#466076;padding-top:12px;padding-bottom:12px}
+[data-testid="stTabs"] button[aria-selected="true"]{color:var(--teal)}
+[data-baseweb="tab-highlight"]{background:var(--teal)!important}
+[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+[data-testid="stMetricValue"]{color:#087A76}
+[data-testid="stForm"]{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 3px 12px #16344809}
+[data-testid="stFileUploaderDropzone"]{background:#fff;border:1px dashed #9CB5C4}
+[data-testid="stExpander"]{border:1px solid var(--line);border-radius:10px;background:#fff}
+.stButton button[kind="primary"],.stFormSubmitButton button[kind="primary"]{background:var(--teal);border-color:var(--teal);color:white;font-weight:600}
+.stButton button[kind="primary"]:hover,.stFormSubmitButton button[kind="primary"]:hover{background:#006662;border-color:#006662;color:white}
+.stButton button[kind="secondary"],.stDownloadButton button{border-color:#A9C0CC;color:#173E54;background:#fff}
+</style><div class="hero"><h1>B2B Lead Finder</h1><p>Discover and qualify potential business customers in any industry, in any market.</p></div>""",unsafe_allow_html=True)
 
 def secret(k):
     if os.getenv(k):return os.getenv(k)
@@ -41,13 +55,13 @@ def read_table(f):
     raise ValueError("Please use CSV or XLSX.")
 def sync_profile(data):
     for k,v in data.items():
-        if k!="weights":st.session_state["p_"+k]=v
+        if k!="weights":st.session_state["lf_p_"+k]=v
     if "weights" in data:
-        for k in LABELS:st.session_state["w_"+k]=int(data["weights"][k])
+        for k in LABELS:st.session_state["lf_w_"+k]=int(data["weights"][k])
 def clear_results():
     st.session_state.results=[];st.session_state.source="";st.session_state.initial=0;st.session_state.reviewed=0;st.session_state.citations=[]
-if "profile" not in st.session_state:
-    st.session_state.profile=asdict(Profile());st.session_state.saved=False;sync_profile(st.session_state.profile);clear_results()
+if "lf_saved_profile_v2" not in st.session_state:
+    st.session_state.lf_saved_profile_v2=asdict(Profile());st.session_state.lf_profile_saved_v2=False;sync_profile(st.session_state.lf_saved_profile_v2);clear_results()
 st.sidebar.title("Lead Finder")
 st.sidebar.caption("Business development workspace")
 provider=st.sidebar.selectbox("AI review provider",["OpenAI","Gemini"])
@@ -82,37 +96,37 @@ with profiletab:
                     except (AIError,ValueError) as e:st.error(str(e))
                     except Exception:st.error("Unable to read this document.")
     with right:
-        st.markdown("**Example: German automotive market**")
-        st.write("An electronics supplier wants to reach car-audio distributors, retailers and installers, not every general automotive company.")
-        if st.button("Load car-audio example"):sync_profile(asdict(Profile()))
-    with st.form("profile"):
+        st.markdown("**Create a customer profile**")
+        st.write("Enter the products or services you offer, the types of companies you want to reach, and your target market. Suitable for any industry.")
+        if st.button("Load sample business profile"):sync_profile(asdict(example_profile()))
+    with st.form("lf_customer_profile_form_v2"):
         a,b=st.columns(2)
         with a:
-            seller=st.text_input("Your company / supplier",key="p_seller")
-            offering=st.text_area("What do you sell?",key="p_offering")
-            products=st.text_area("Specific customer product keywords",key="p_product_terms",help="Comma-separated phrases, specific product names and local-language synonyms.")
-            industries=st.text_area("Target industries",key="p_industries")
-            customers=st.text_area("Ideal customer types",key="p_customer_types")
+            seller=st.text_input("Your company / supplier",key="lf_p_seller",placeholder="Company name")
+            offering=st.text_area("What do you sell?",key="lf_p_offering",placeholder="Describe your products or services")
+            products=st.text_area("Target product / service keywords",key="lf_p_product_terms",placeholder="Specific products, services or activities of the ideal customer",help="Comma-separated phrases, specific product names and local-language synonyms.")
+            industries=st.text_area("Target industries",key="lf_p_industries",placeholder="Industries or market segments")
+            customers=st.text_area("Ideal customer types",key="lf_p_customer_types",placeholder="Distributors, service providers, enterprise buyers…")
         with b:
-            country=st.text_input("Target country",key="p_country")
-            cities=st.text_input("Target cities / regions (optional)",key="p_cities")
-            signals=st.text_area("Desired commercial signals",key="p_buying_signals")
-            exclusions=st.text_area("Excluded segments / product types",key="p_exclusions")
-            st.info("A generic automotive vendor cannot be a high-fit car-audio lead without explicit product evidence.")
+            country=st.text_input("Target country or countries",key="lf_p_country",placeholder="Country or comma-separated countries")
+            cities=st.text_input("Target cities / regions (optional)",key="lf_p_cities",placeholder="Cities or regions")
+            signals=st.text_area("Desired commercial signals (optional)",key="lf_p_buying_signals",placeholder="Growing business, partner network, distribution…")
+            exclusions=st.text_area("Excluded segments / product types (optional)",key="lf_p_exclusions",placeholder="Companies or activities to rule out")
+            st.info("A company is only a high-fit lead when its business activities match your specific requirements.")
         st.markdown("#### Qualification KPIs")
         cols=st.columns(5);weights={}
         for i,k in enumerate(LABELS):
-            with cols[i]:weights[k]=int(st.number_input(LABELS[k],min_value=0,max_value=100,step=5,key="w_"+k))
+            with cols[i]:weights[k]=int(st.number_input(LABELS[k],min_value=0,max_value=100,step=5,key="lf_w_"+k))
         st.caption("Weights total 100 points. Product fit must be at least 30 points. Scores measure fit, not purchase probability.")
         if st.form_submit_button("Save target profile",type="primary",use_container_width=True):
             try:
                 p=validate(Profile(seller,offering,products,industries,customers,country,cities,signals,exclusions,weights))
-                if asdict(p)!=st.session_state.profile:clear_results()
-                st.session_state.profile=asdict(p);st.session_state.saved=True;st.success("Profile saved. Open Find companies.")
+                if asdict(p)!=st.session_state.lf_saved_profile_v2:clear_results()
+                st.session_state.lf_saved_profile_v2=asdict(p);st.session_state.lf_profile_saved_v2=True;st.success("Profile saved. Open Find companies.")
             except ValueError as e:st.error(str(e))
-    if st.session_state.saved:
-        st.download_button("Download saved profile",json.dumps(st.session_state.profile,ensure_ascii=False,indent=2),"target_profile.json","application/json")
-p=Profile(**st.session_state.profile)
+    if st.session_state.lf_profile_saved_v2:
+        st.download_button("Download saved profile",json.dumps(st.session_state.lf_saved_profile_v2,ensure_ascii=False,indent=2),"target_profile.json","application/json")
+p=Profile(**st.session_state.lf_saved_profile_v2)
 def run_screen(df,source,initial,do_ai=False,limit=32,citations=None):
     if df.empty:raise ValueError("No valid company records.")
     with st.spinner("Screening companies…"):rows=rank(df,p)
@@ -135,7 +149,7 @@ def run_screen(df,source,initial,do_ai=False,limit=32,citations=None):
     st.success(f"Screened {len(rows):,} unique company records. Review Qualified leads.")
 with findtab:
     st.subheader("Find companies")
-    if not st.session_state.saved:st.warning("Save your target customer profile first.")
+    if not st.session_state.lf_profile_saved_v2:st.warning("Save your target customer profile first.")
     else:st.write(f"**Market:** {p.country} · **Offering:** {p.offering[:220]}")
     mode=st.radio("Company source",["Live web search","Upload company list","Synthetic demo"],horizontal=True)
     if mode=="Live web search":
@@ -144,10 +158,10 @@ with findtab:
         with a:limit=st.slider("Maximum companies to request",5,30,15,step=5)
         query=", ".join([p.product_terms.split(",")[0],p.customer_types.split(",")[0],p.cities or p.country])
         with b:
-            st.link_button("Open Google Search","https://www.google.com/search?"+urlencode({"q":query}))
-            st.link_button("Open Google Maps","https://www.google.com/maps/search/?"+urlencode({"api":1,"query":query}))
+            st.link_button("Open Google Search","https://www.google.com/search?"+urlencode({"q":query}),disabled=not st.session_state.lf_profile_saved_v2)
+            st.link_button("Open Google Maps","https://www.google.com/maps/search/?"+urlencode({"api":1,"query":query}),disabled=not st.session_state.lf_profile_saved_v2)
         st.caption("The live search researches public websites with source links through OpenAI. Google buttons are separate manual searches; the app does not scrape or export Google Maps results.")
-        if st.button("Search & qualify companies",type="primary",use_container_width=True,disabled=not st.session_state.saved):
+        if st.button("Search & qualify companies",type="primary",use_container_width=True,disabled=not st.session_state.lf_profile_saved_v2):
             if not search_key or not consent:st.warning("Enter an OpenAI key and authorize AI data sharing.")
             else:
                 try:
@@ -156,7 +170,7 @@ with findtab:
                 except (AIError,ValueError) as e:st.error(str(e))
     elif mode=="Upload company list":
         st.markdown("#### Upload a vendor database")
-        st.download_button("Download example CSV",demo(100).to_csv(index=False).encode("utf-8-sig"),"company_list_example.csv","text/csv")
+        st.download_button("Download example CSV",demo(100,profile=p if st.session_state.lf_profile_saved_v2 else None).to_csv(index=False).encode("utf-8-sig"),"company_list_example.csv","text/csv")
         upload=st.file_uploader("CSV or Excel (.xlsx)",type=["csv","xlsx"],key="company_upload")
         if upload:
             try:
@@ -171,15 +185,15 @@ with findtab:
                 review=st.checkbox("Use AI to review shortlisted company evidence",False)
                 max_review=st.slider("Maximum AI-reviewed records",8,96,32,8,disabled=not review)
                 st.caption("Every record is screened. Optional AI review is capped to control cost; unreviewed records keep local scores.")
-                if st.button("Analyze company list",type="primary",use_container_width=True,disabled=not st.session_state.saved):
+                if st.button("Analyze company list",type="primary",use_container_width=True,disabled=not st.session_state.lf_profile_saved_v2):
                     run_screen(normalize_df(raw,mapping),"Uploaded list",len(raw),review,max_review)
             except ValueError as e:st.error(str(e))
             except Exception:st.error("Unable to read or map the file. Check file format and columns.")
     else:
         st.markdown("#### Evaluate a fictional vendor market")
-        st.write("Simulate 10,000 companies with a small number of potential car-audio partners. All names and business details are invented.")
+        st.write("Generate a fictional company database based on your saved customer profile. All names and business details are invented.")
         size=st.select_slider("Synthetic company count",options=[100,1000,10000],value=10000)
-        if st.button("Run demo qualification",type="primary",use_container_width=True,disabled=not st.session_state.saved):run_screen(normalize_df(demo(size)),"Synthetic demo",size)
+        if st.button("Run demo qualification",type="primary",use_container_width=True,disabled=not st.session_state.lf_profile_saved_v2):run_screen(normalize_df(demo(size,profile=p)),"Synthetic demo",size)
 with resulttab:
     st.subheader("Qualified lead pipeline")
     if not st.session_state.results:st.info("Save requirements, then search or upload a company list.")

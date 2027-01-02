@@ -3,7 +3,7 @@
 A university-level market-entry and sales intelligence project. Find companies that match an ideal customer profile instead of treating every company in a broad industry as a potential lead.
 
 ## Business scenario
-An electronics exporter wants to sell car-audio products to German distributors, specialist retailers and installation partners. A list of 10,000 automotive companies may contain only a small number of businesses that actually sell relevant products.
+Any B2B company can define its offer, ideal customer, target industry and market. From a database of 10,000 companies, only a small share may meet the specific customer criteria. The application ranks that share and explains the evidence behind each score. The customer profile starts empty; the optional sample and fictional dataset are separate.
 
 ## How to use
 1. Define your target customer. Enter offering, product keywords, industries, customer types, country/cities, commercial signals and exclusions. Upload a company brief (PDF, DOCX or text) to optionally extract requirements with AI. Review and save.

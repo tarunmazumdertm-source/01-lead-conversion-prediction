@@ -10,15 +10,15 @@ COLS=["company","industry","products","customer_type","country","city","descript
 ALIASES={"company":["company","company_name","business_name","name","vendor","firma"],"industry":["industry","sector","category","branche"],"products":["products","product","services","offering","products_services","service"],"customer_type":["customer_type","business_type","company_type","channel","type"],"country":["country","land","market"],"city":["city","town","region","location","stadt"],"description":["description","company_description","about","summary","notes","evidence"],"signals":["signals","signal","buying_signals","opportunity"],"website":["website","url","domain"],"source_url":["source_url","source","evidence_url"]}
 @dataclass
 class Profile:
-    seller:str="Example electronics exporter"
-    offering:str="Car audio systems, head units, speakers, amplifiers and replacement components"
-    product_terms:str="car audio, car stereo, car speakers, head unit, automotive infotainment, autoradio, car hifi, auto hifi, fahrzeuglautsprecher"
-    industries:str="automotive, vehicle accessories, electronics, car audio, fahrzeugzubehör, fahrzeugelektronik, car hifi"
-    customer_types:str="distributor, wholesaler, retailer, specialist installer, dealer, großhandel, händler, fachhändler, einbau"
-    country:str="Germany"
+    seller:str=""
+    offering:str=""
+    product_terms:str=""
+    industries:str=""
+    customer_types:str=""
+    country:str=""
     cities:str=""
-    buying_signals:str="imports, wholesale, aftermarket, distribution, dealer network, expansion, supplier partners, b2b, großhandel, vertrieb"
-    exclusions:str="car rental, vehicle rental, driving school, car wash, fahrschule, autovermietung"
+    buying_signals:str=""
+    exclusions:str=""
     weights:dict=field(default_factory=lambda:WEIGHTS.copy())
 def norm(s):return re.sub(r"[^\w]+"," ",unicodedata.normalize("NFKC",str(s or "")).casefold()).strip()
 def terms(s):return [v.strip() for v in re.split(r"[,;\n]+",str(s or "")) if v.strip()]
@@ -104,22 +104,60 @@ def score(r,p,a=None):
 def rank(df,p,ai=None):
     validate(p);ai=ai or {}
     return sorted([score(r,p,ai.get(r["id"])) for r in df.to_dict("records")],key=lambda r:(-r["score"],-r["coverage"],r["company"].casefold()))
-def demo(n=10000,seed=42):
-    rng=random.Random(seed);cities=["Berlin","Hamburg","Munich","Cologne","Frankfurt","Stuttgart","Düsseldorf","Leipzig"];rows=[]
-    generic=[("Automotive","Vehicle repair, oil change, brake service","repair garage","General maintenance",""),("Automotive","New and used cars","dealer","Passenger car dealer","dealer network"),("Automotive","Tyres and wheels","retailer","Specialist tyre retailer","aftermarket"),("Automotive","Car rental","rental operator","Short-term car rental",""),("Automotive","Paint and body parts","wholesaler","Bodywork supplies","wholesale"),("Industrial electronics","Industrial sensors and controls","distributor","Factory equipment","distribution"),("Automotive","Parking cameras and wiring","installer","Electrical vehicle accessories; audio unconfirmed","")]
+def example_profile():
+    """Optional fictional example; never used as the default customer profile."""
+    return Profile(
+        seller="Example Business Solutions",
+        offering="Business productivity software and consulting services",
+        product_terms="workflow automation, business productivity software, process management",
+        industries="business services, technology services, enterprise services",
+        customer_types="distributor, reseller, systems integrator, service provider",
+        country="Germany",
+        buying_signals="supplier partnerships, B2B, distribution, expansion",
+        exclusions="consumer-only retail",
+    )
+
+def demo(n=10000,seed=42,profile=None):
+    """Build a clearly fictional market around any saved customer profile."""
+    p=validate(profile or example_profile())
+    rng=random.Random(seed)
+    country=terms(p.country)[0]
+    cities=terms(p.cities) or [""]
+    products=terms(p.product_terms)
+    industries=terms(p.industries)
+    customers=terms(p.customer_types)
+    signals=terms(p.buying_signals)
+    excluded=terms(p.exclusions)
+    rows=[]
     for i in range(n):
         city=rng.choice(cities)
+        market=country
         if i<max(1,n//100):
-            typ=rng.choice(["distributor","wholesaler","retailer","specialist installer"])
-            p=rng.choice(["car audio, car stereo, head unit","car hifi, autoradio, car speakers","automotive infotainment, car speakers, amplifier","fahrzeuglautsprecher, auto hifi"])
-            signal=rng.choice(["wholesale, imports","aftermarket, supplier partners","distribution, b2b",""]);country="Austria" if i%20==0 else "Germany";industry="Automotive, car audio"
-            if i%20==1:industry="Specialty repair services";typ="Unconfirmed";signal="aftermarket"
-            elif i%10==2:typ="Unconfirmed";signal=""
-            rows.append([f"Demo Audio Partner {i+1:04d}",industry,p,typ,country,city,"Fictional specialist selling "+p,signal,"",""])
+            product=rng.choice(products)
+            industry=rng.choice(industries)
+            customer=rng.choice(customers)
+            signal=rng.choice(signals) if signals else ""
+            name=f"Demo Target Prospect {i+1:05d}"
+            description=f"Fictional provider of {product}"
+            if i%20==1:
+                industry="";customer="";signal=""
+            elif i%10==2:
+                customer="";signal=""
+            elif i%20==3:
+                market="Outside target market"
         else:
-            industry,product,customer,description,signal=rng.choice(generic)
-            rows.append([f"Demo Business {i+1:05d}",industry,product,customer,"Germany",city,description,signal,"",""])
-    rng.shuffle(rows);return pd.DataFrame(rows,columns=COLS)
+            name=f"Demo Business {i+1:05d}"
+            industry=rng.choice(industries) if i%3==0 else ""
+            customer=rng.choice(customers) if i%4==0 else ""
+            signal=rng.choice(signals) if signals and i%5==0 else ""
+            product=""
+            description="Specific product or service information not confirmed."
+            if excluded and i%17==0:
+                description=excluded[0]
+            if i%9==0:market=""
+        rows.append([name,industry,product,customer,market,city,description,signal,"",""])
+    rng.shuffle(rows)
+    return pd.DataFrame(rows,columns=COLS)
 def export_csv(rows):
     def safe(v):return "'"+v if isinstance(v,str) and v.lstrip().startswith(("=","+","-","@","\t","\r")) else v
     out=[]
